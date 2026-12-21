@@ -4,7 +4,7 @@
 
 | Document | What to review |
 | --- | --- |
-| [PRD](docs/PRD.md) | Scope, assumptions, developer journey, and acceptance criteria |
+| [PRD](docs/PRD.md) | Goals, actors, functional requirements, user flows, data flows, and acceptance criteria |
 | [HLD and service contracts](docs/superpowers/specs/2026-12-21-snapwork-webhooks-design.md) | Diagrams, REST/session contracts, database ownership, dispatch, and failure modes |
 | [Security and operations](docs/SECURITY-AND-OPERATIONS.md) | Trust boundaries, controls, logging, retention, and release gates |
 | [TTDD: Technical Design and Test Design](docs/TTDD.md) | Design invariants, test cases mapped to requirements, and release evidence |
