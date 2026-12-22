@@ -50,7 +50,7 @@ The use case is a synthetic order demo: no payments, no real customer data, no e
 
 There is no public sign-up. User A and User B are provisioned in advance with synthetic credentials kept out of the repository.
 
-## 4. Assumptions and open questions
+## 4. Assumptions
 
 | # | Assumption (until corrected) | Impact if wrong |
 | --- | --- | --- |
@@ -60,11 +60,6 @@ There is no public sign-up. User A and User B are provisioned in advance with sy
 | AS4 | "TTDD" means a combined Technical Design and Test Design document. | The deliverable format may need to change. |
 | AS5 | The client is an HTTP client or test harness. No UI is built. | A UI would add front-end flows but no new backend rules. |
 
-**Open questions for the interviewer**
-
-1. Is TTDD a specific template or deliverable?
-2. Is a particular framework, database schema or Kafka required in addition to webhooks?
-3. Is a delivery-status field on the order response expected, or is it only a debugging aid?
 
 ## 5. Scope
 
