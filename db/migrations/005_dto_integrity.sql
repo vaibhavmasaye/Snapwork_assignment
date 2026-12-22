@@ -27,7 +27,7 @@ ALTER TABLE sender.outbox ADD CONSTRAINT outbox_v1_dto_valid CHECK (COALESCE(
   AND jsonb_typeof(payload::jsonb->'occurredAt') = 'string'
   AND (payload::jsonb->>'occurredAt')::timestamptz = created_at
   AND jsonb_typeof(payload::jsonb->'data') = 'object'
-  AND (payload::jsonb->'data' - 'orderId' - 'sku' - 'quantity') = '{}'::jsonb
+  AND ((payload::jsonb->'data') - 'orderId' - 'sku' - 'quantity') = '{}'::jsonb
   AND payload::jsonb #> '{data,orderId}' = to_jsonb(order_id::text)
   AND jsonb_typeof(payload::jsonb #> '{data,sku}') = 'string'
   AND (payload::jsonb #>> '{data,sku}') ~ '^[A-Za-z0-9_-]{1,64}$'
