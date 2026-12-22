@@ -69,3 +69,5 @@ Each task: add the named failing tests; run and record expected failure; impleme
 ## Design review checkpoint
 
 Confirm the event example, framework constraints and meaning of TTDD. Until approved, all boxes stay unchecked. This plan does not claim test cases have run or controls are implemented.
+
+Historical plan: see README and VERIFICATION.md for current implementation status and actual execution results.

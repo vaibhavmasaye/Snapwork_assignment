@@ -290,6 +290,15 @@ describe("delivery and retry classification (TT-10)", () => {
 });
 
 describe("maintenance", () => {
+  it("does not count future retries as due and counts abandoned leases", async () => {
+    const future = await seedEvent();
+    await owner.query("UPDATE sender.outbox SET next_attempt_at=$2 WHERE event_id=$1", [future, new Date(T0.getTime()+120000)]);
+    await seedEvent();
+    await store.claim(clock.now(), 1);
+    expect(await store.backlog(clock.now())).toEqual({ due: 0, oldestDueAgeSeconds: 0, failed: 0 });
+    clock.advance(35000);
+    expect(await store.backlog(clock.now())).toEqual({ due: 1, oldestDueAgeSeconds: 5, failed: 0 });
+  });
   it("reports backlog and deletes only long-ended sessions and old rate-limit windows", async () => {
     await seedEvent();
     clock.advance(120_000);

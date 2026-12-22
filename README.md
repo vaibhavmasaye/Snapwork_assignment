@@ -1,50 +1,64 @@
 # Snapwork backend assignment
 
-**Status: implemented and tested.** All five tasks of the [implementation plan](docs/superpowers/plans/2026-12-21-snapwork-webhooks.md) are built:
-- the session-based Orders API
-- the transactional outbox
-- the webhook dispatcher with retries
-- the de-duplicating receiver
-- least-privilege database roles
+A session-based Orders REST API, transactional PostgreSQL outbox, independent webhook dispatcher and idempotent receiver. This demonstrates service-to-service communication with HTTP webhooks; Kafka is discussed as an architecture alternative, not required for v1.
 
-The database is PostgreSQL on Neon. **New to the code? Start with the [code walkthrough](docs/CODE-WALKTHROUGH.md).**
+**Status:** core implementation is committed; the submission-hardening changes add safe local setup, negative tests and CI. Check the [verification record](docs/VERIFICATION.md) and the latest Actions run for actual execution results. Read [code walkthrough](docs/CODE-WALKTHROUGH.md) for the request flow.
 
-## Run locally
+## Run the local demo (no Neon account required)
 
-Requires Node.js 24+ and a linked Neon project (`neon init`, which writes `.neon` and `.env.local`).
+Requirements: Node.js 24+, Docker with Compose v2. From a clean checkout:
 
-1. `npm install`
-2. Create `.env.app` (git-ignored) with:
-   - `ALLOWED_ORIGIN`, `CSRF_SECRET` (32+ characters), `PORT`
-   - `DEMO_USER_A_EMAIL` / `DEMO_USER_A_PASSWORD` / `DEMO_USER_B_EMAIL` / `DEMO_USER_B_PASSWORD`
-   - `WEBHOOK_KEY_ID` and `WEBHOOK_KEY` (base64 of 32+ random bytes)
-   - `RECEIVER_PORT`, `RECEIVER_URL`; for a local demo only, add `ALLOW_INSECURE_LOOPBACK_RECEIVER=true` to permit `http://127.0.0.1`
-3. `npm run build`
-4. `npm run db:migrate` applies the SQL migrations over the direct (unpooled) connection.
-5. `npx tsx scripts/enable-role-login.ts <branch> .env.app --pooled` enables login for the `orders_app` and `receiver_app` roles. It writes `ORDERS_DATABASE_URL` and `RECEIVER_DATABASE_URL` and never prints passwords.
-6. `npm run db:seed` creates the demo users.
-7. Start the three processes, each in its own terminal:
-   - `npm run start:orders` (port 3000)
-   - `npm run start:receiver` (port 3001)
-   - `npm run start:dispatcher`
+```sh
+npm ci
+cp .env.example .env.app
+cp .env.local.example .env.local
+# Generate fresh secrets and replace the placeholders in the ignored .env.app.
+node -e "const fs=require('node:fs'),c=require('node:crypto');let s=fs.readFileSync('.env.app','utf8');s=s.replace('REPLACE_WITH_RANDOM_SECRET',c.randomBytes(32).toString('hex')).replace('REPLACE_WITH_BASE64_SECRET',c.randomBytes(32).toString('base64'));fs.writeFileSync('.env.app',s,{mode:0o600})"
+docker compose up -d --wait postgres-demo
+npm run build
+npm run db:migrate
+npm run db:seed
+```
 
-### Tests
+Start each in its own terminal:
 
-Tests run against a separate, disposable Neon branch, never production. Put these in `.env.test`:
-- `TEST_DATABASE_URL` (owner)
-- `TEST_ORDERS_DATABASE_URL` and `TEST_RECEIVER_DATABASE_URL` (use `enable-role-login.ts <test-branch> .env.test --prefix TEST_`)
+```sh
+npm run start:orders
+npm run start:receiver
+npm run start:dispatcher
+```
 
-Then run `npm test`. `npm run typecheck` checks app and test code.
+Then run `npm run demo` in a fourth terminal. It exercises login, create, idempotent replay, mismatched-key conflict, CSRF rejection, delivery and logout. The demo uses a manually forwarded secure cookie in a local HTTP client, not browser production security. End-to-end tests also cover receiver outage, lost response and cross-user access.
+
+## Run checks
+
+```sh
+npm run build
+npm run typecheck
+npm run test:unit
+cp .env.test.example .env.test
+docker compose up -d --wait postgres-test
+npm test
+npm audit --omit=dev --audit-level=high
+docker compose stop postgres-test
+```
+
+The full suite creates fixtures and truncates tables **only** in the isolated local test database, port 55432, with an explicit disposable marker verified before migration and reset. Never point it at a production database. The local demo uses port 55433 and a separate database. No real customer data or cloud credentials are required. GitHub Actions uses the same disposable setup, build, typecheck, unit/full tests and dependency audit.
+
+## Optional Neon deployment configuration
+
+The original Neon path remains supported for runtime: provision the database and roles using `neon init`, `npm run db:migrate` (owner in .env.local), and `npx tsx scripts/enable-role-login.ts <branch> .env.app --pooled`. Configure **each** runtime service separately with its role URL and necessary keys; no owner URL fallback. Keep migration credentials out of runtime environments. Use HTTPS behind a trusted ingress, `NODE_ENV=production`, no insecure loopback flags, and restrict ingress, receiver and health endpoints to their intended audience. HTTP services bind to loopback by default; use `HTTP_BIND_HOST` only behind an explicit network boundary. See [security and operations](docs/SECURITY-AND-OPERATIONS.md). Do not run the destructive tests against Neon.
 
 ## Documents
 
-| Document | What to review |
+| Document | Purpose |
 | --- | --- |
-| [Code walkthrough](docs/CODE-WALKTHROUGH.md) | Request journeys step by step, file map, interview Q&A, known limits |
-| [PRD](docs/PRD.md) | Goals, actors, functional requirements, user flows, data flows, and acceptance criteria |
-| [HLD and service contracts](docs/superpowers/specs/2026-12-21-snapwork-webhooks-design.md) | Diagrams, REST/session contracts, database ownership, dispatch, and failure modes |
-| [Security and operations](docs/SECURITY-AND-OPERATIONS.md) | Trust boundaries, controls, logging, retention, and release gates |
-| [TTDD: Technical Design and Test Design](docs/TTDD.md) | Design invariants, test cases mapped to requirements, and release evidence |
-| [Implementation and TDD plan](docs/superpowers/plans/2026-12-21-snapwork-webhooks.md) | Ordered red–green–refactor tasks, test matrix, and demo checklist |
+| [Code walkthrough](docs/CODE-WALKTHROUGH.md) | Architecture, request journeys, trade-offs and interview Q&A |
+| [PRD](docs/PRD.md) | Requirements, flows and acceptance criteria |
+| [HLD](docs/superpowers/specs/2026-12-21-snapwork-webhooks-design.md) | System diagrams, HTTP contracts and failure model |
+| [TTDD](docs/TTDD.md) | Technical and test design, requirements traceability |
+| [Security and operations](docs/SECURITY-AND-OPERATIONS.md) | Trust boundaries, safeguards and production gates |
+| [Implementation plan](docs/superpowers/plans/2026-12-21-snapwork-webhooks.md) | Original TDD plan and review scope |
+| [Verification record](docs/VERIFICATION.md) | Evidence, outstanding checks and known limitations |
 
-Working assumptions: use `order.created` as the demonstration event, use two Node.js services and PostgreSQL, and implement HTTP webhooks rather than Kafka for v1. The interviewer’s exact meaning of **TTDD** is not confirmed. The combined TTDD is our working format, not the employer’s confirmed template.
+Working assumptions: synthetic orders, two service domains plus sender dispatcher, PostgreSQL, and HTTP webhooks. The exact interviewer expansion/template of TTDD is unconfirmed; this repo uses Technical Design + Test Design. This is a production-oriented assignment, not a claim of an audited production deployment.

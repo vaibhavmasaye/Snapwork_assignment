@@ -1,6 +1,6 @@
 # HLD: Snapwork session API and webhook workflow
 
-**Proposed, not implemented.** The [PRD](../../PRD.md) defines required behavior.
+**Implemented design for the assignment.** See [verification](../../VERIFICATION.md) for runtime evidence and production limits. The [PRD](../../PRD.md) defines required behavior.
 
 ## Architecture decision
 

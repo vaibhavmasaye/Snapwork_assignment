@@ -160,7 +160,7 @@ So the code never parses or stores bytes from an unknown sender. It also means t
 With Argon2id (memory-hard, OWASP parameters). Unknown emails also run a password check against a dummy hash, so response timing does not reveal which emails exist.
 
 **Q: How did you test it?**
-There are about 200 tests. They run against a real Postgres (a separate Neon test branch), never mocks of the database. The suite covers:
+There are about 200 existing tests plus submission-hardening regression cases. The full suite uses a dedicated disposable local PostgreSQL container; cloud or production database URLs are refused. The suite covers:
 - unit tests for retry math and signatures
 - integration tests for sessions, orders, receiver, dispatcher and database roles
 - an end-to-end test that drops the receiver's response, so the dispatcher has to retry, and proves no duplicate is created
@@ -168,7 +168,7 @@ There are about 200 tests. They run against a real Postgres (a separate Neon tes
 A fake clock lets tests jump 30 minutes without waiting.
 
 **Q: What would you add for production?**
-- metrics and alerts on outbox backlog and failed events, instead of only log lines
+- connect the structured metrics and queue-alert log events to a deployed dashboard and paging system
 - a re-drive tool for `failed` events
 - a retention job for old outbox and inbox rows
 - HTTPS between the services
@@ -176,8 +176,10 @@ A fake clock lets tests jump 30 minutes without waiting.
 
 ## 6. Known limits (say these honestly if asked)
 
-- **Short retry window:** 5 attempts with 2/4/8/16 s backoff cover roughly 15–30 s of receiver downtime. A longer outage marks the event `failed`, and there is no re-drive command yet.
+- **Short retry window:** 5 attempts with 2/4/8/16 s backoff (equal jitter plus request timeouts) cover a short outage of receiver downtime. A longer outage marks the event `failed`, and there is no re-drive command yet.
 - **Retention:** the outbox and inbox are never purged. Sessions and rate-limit rows are cleaned up every 60 s.
 - **Account lockout:** the login limit counts every attempt, so anyone can lock a user out for 15 minutes with 5 wrong passwords. This is a deliberate trade-off against password guessing.
 - **Local demo uses plain HTTP** between the dispatcher and the receiver on 127.0.0.1. This needs an explicit `ALLOW_INSECURE_LOOPBACK_RECEIVER=true`. Production requires HTTPS.
 - **Cold database connections:** on Neon a cold connection can take over a second, which uses part of the 3 s delivery timeout. It is safe, because the attempt is retried, but it adds latency.
+
+Migration 005 validates DTO shape and owner/event linkage at the DB boundary, in addition to the Zod API boundary.

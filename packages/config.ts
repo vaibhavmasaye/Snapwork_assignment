@@ -21,18 +21,7 @@ export function parseEnv<T extends z.ZodType>(schema: T, env: NodeJS.ProcessEnv)
 
 const KEY_ID = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
-/**
- * Each service connects with its own least-privilege role. Falling back to the owner DATABASE_URL is allowed
- * for local development only and is logged as a warning.
- */
-export function serviceDatabaseUrl(env: NodeJS.ProcessEnv, name: "ORDERS_DATABASE_URL" | "RECEIVER_DATABASE_URL", service: string): string {
-  const url = env[name] ?? env.DATABASE_URL;
-  if (!url) throw new Error(`Invalid configuration: ${name}`);
-  if (!env[name]) {
-    console.warn(JSON.stringify({ level: "warn", service, msg: `${name} not set; using owner DATABASE_URL (local development only)` }));
-  }
-  return url;
-}
+export { serviceDatabaseUrl } from "./db/service-url.js";
 
 export function currentWebhookKey(env: NodeJS.ProcessEnv): WebhookKey {
   const e = parseEnv(z.object({ WEBHOOK_KEY_ID: KEY_ID, WEBHOOK_KEY: z.string().min(1) }), env);

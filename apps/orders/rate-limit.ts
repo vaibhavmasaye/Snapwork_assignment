@@ -37,9 +37,9 @@ export function createLoginRateLimiter({ db, clock, config }: { db: Db; clock: C
   async function allowLoginAttempt(email: string, source: string): Promise<boolean> {
     // Hash the email so the counter table holds no personal data.
     const account = createHash("sha256").update(email).digest("base64url");
-    const accountOk = await hit(`acct:${account}`, config.perAccount);
-    const sourceOk = await hit(`src:${source}`, config.perSource);
-    return accountOk && sourceOk;
+    // A blocked source must not keep consuming unrelated account quotas.
+    if (!(await hit(`src:${source}`, config.perSource))) return false;
+    return hit(`acct:${account}`, config.perAccount);
   }
 
   return { allowLoginAttempt };

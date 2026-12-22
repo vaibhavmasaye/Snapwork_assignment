@@ -2,10 +2,10 @@
 
 | Field | Value |
 | --- | --- |
-| Review state | Proposed, 21 December 2026. Based on the assignment as relayed by Vaibhav, not a verbatim employer specification. |
+| Review state | Implemented core scope; submission review 22 December 2026. Based on the assignment as relayed by Vaibhav, not a verbatim employer specification. |
 | Owner | Vaibhav |
 | Related documents | [HLD and service contracts](superpowers/specs/2026-12-21-snapwork-webhooks-design.md) · [Security and operations](SECURITY-AND-OPERATIONS.md) · [TTDD](TTDD.md) · [Implementation plan](superpowers/plans/2026-12-21-snapwork-webhooks.md) |
-| Implementation status | None. This is a design document. No code, tests or deployment exist yet. |
+| Implementation status | Core implementation and automated test files exist. See [verification](VERIFICATION.md) for actual results and residual risks. |
 
 This document states **what** the system must do and **how users and data move through it**. The HLD owns the exact HTTP contracts and table design. Where this PRD repeats a number from the HLD (timeouts, limits), the HLD is the source of truth.
 
@@ -516,4 +516,7 @@ IDs are referenced by the [TTDD](TTDD.md) test cases.
 
 - Each acceptance criterion needs recorded passing evidence (see [TTDD](TTDD.md) section 3).
 - No unresolved high or critical security findings. Lower risks have a named owner and a decision.
-- No coding, scaffolding, installation, CI or deployment until Vaibhav has reviewed and explicitly approved this PRD, the HLD and the implementation plan.
+- Implementation has been approved and completed for the assignment scope. Production deployment and submission remain separate decisions.
+
+## Database defense in depth
+Migration 005 validates DTO shape and cross-record order/event consistency below the HTTP validation boundary. No production migration was executed.

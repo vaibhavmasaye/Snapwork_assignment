@@ -29,7 +29,7 @@ export function createPool(connectionString: string, options: { max?: number } =
   });
   // An idle client can drop (for example when Neon scales to zero). Log it without crashing the process.
   pool.on("error", (err) => {
-    console.error(JSON.stringify({ level: "error", msg: "idle database client error", error: err.message }));
+    console.error(JSON.stringify({ level: "error", msg: "idle database client error", error: err.name }));
   });
   return pool;
 }

@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createOrdersApp, type OrdersAppConfig } from "../../apps/orders/app.js";
+import { createLoginRateLimiter } from "../../apps/orders/rate-limit.js";
 import { createTestClock, type TestClock } from "../../packages/clock.js";
 import { createRolePool, createTestPool, insertUser, resetSenderData } from "../helpers/db.js";
 
@@ -237,6 +238,12 @@ describe("health and failure handling", () => {
     expect((await request(app).get("/readyz")).status).toBe(200);
   });
 
+  it("does not report ready when a required migration is missing", async () => {
+    const incomplete = { query: async () => ({ rows: [{ id: "001_sender_users_sessions.sql" }] }) };
+    const incompleteApp = createOrdersApp({ db: incomplete as never, clock, config, logger: () => {} });
+    expect((await request(incompleteApp).get("/readyz")).status).toBe(503);
+  });
+
   it("returns a sanitized 503 when the database is unavailable", async () => {
     const broken = { query: async () => { throw new Error("connection refused at 10.0.0.1 password=secret"); } };
     const brokenApp = createOrdersApp({ db: broken as never, clock, config, logger: () => {} });
@@ -246,5 +253,14 @@ describe("health and failure handling", () => {
     expect(res.body.error).toEqual({ code: "service_unavailable", message: expect.any(String), requestId: expect.any(String) });
     expect(JSON.stringify(res.body)).not.toMatch(/10\.0\.0\.1|secret/);
     expect((await request(brokenApp).get("/readyz")).status).toBe(503);
+  });
+});
+
+describe("source rate-limit isolation", () => {
+  it("a blocked source cannot exhaust a different account's quota", async () => {
+    const limiter = createLoginRateLimiter({ db: appPool, clock, config: { perAccount: 1, perSource: 1, windowMs: MINUTE } });
+    expect(await limiter.allowLoginAttempt("one@example.test", "source-a")).toBe(true);
+    expect(await limiter.allowLoginAttempt("two@example.test", "source-a")).toBe(false);
+    expect(await limiter.allowLoginAttempt("two@example.test", "source-b")).toBe(true);
   });
 });
