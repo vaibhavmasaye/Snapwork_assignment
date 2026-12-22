@@ -1,0 +1,32 @@
+name: Verify backend assignment
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Start disposable database
+        run: |
+          cp .env.test.example .env.test
+          docker compose up -d --wait postgres-test
+      - name: Full test suite
+        run: npm test
+      - name: Check production dependency advisories
+        run: npm audit --omit=dev --audit-level=high
+      - name: Clean up
+        if: always()
+        run: docker compose down

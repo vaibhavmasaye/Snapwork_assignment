@@ -1,7 +1,7 @@
 import pg from "pg";
 import { createPool } from "../../packages/db/pool.js";
 import { hashPassword } from "../../apps/orders/users.js";
-import { testDatabaseUrl, testRoleUrl } from "./env.js";
+import { assertDisposableDatabase, testDatabaseUrl, testRoleUrl } from "./env.js";
 
 /** Owner connection, for fixtures and assertions only. */
 export function createTestPool(): pg.Pool {
@@ -14,8 +14,12 @@ export function createRolePool(role: "orders_app" | "receiver_app"): pg.Pool {
 }
 
 export async function resetAll(pool: pg.Pool): Promise<void> {
-  await pool.query(`TRUNCATE receiver.notifications, receiver.inbox, sender.outbox, sender.order_requests,
+  const client = await pool.connect();
+  try {
+    await assertDisposableDatabase(client);
+    await client.query(`TRUNCATE receiver.notifications, receiver.inbox, sender.outbox, sender.order_requests,
                     sender.orders, sender.login_attempts, sender.sessions, sender.users CASCADE`);
+  } finally { client.release(); }
 }
 
 /** Kept for the session tests. */

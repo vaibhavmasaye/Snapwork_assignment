@@ -42,8 +42,9 @@ export function requireAllowedOrigin(allowedOrigin: string): RequestHandler {
 
 /** Returns the session token only when exactly one session cookie is present in exactly one Cookie header. */
 export function sessionToken(req: Request): string | undefined {
-  const header = req.headers.cookie;
-  if (!header) return undefined;
+  const cookies = req.headersDistinct.cookie;
+  if (cookies?.length !== 1) return undefined;
+  const header = cookies[0]!;
   const values = header
     .split(";")
     .map((part) => part.trim())

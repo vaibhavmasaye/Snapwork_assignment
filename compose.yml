@@ -1,0 +1,35 @@
+# Local-only synthetic databases. Never use these credentials or ports for production.
+services:
+  postgres-demo:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: snapwork_demo_owner
+      POSTGRES_PASSWORD: demo_local_owner
+      POSTGRES_DB: snapwork_demo
+    ports:
+      - "127.0.0.1:55433:5432"
+    volumes:
+      - ./docker/init-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U snapwork_demo_owner -d snapwork_demo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  postgres-test:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: snapwork_test_owner
+      POSTGRES_PASSWORD: test_local_owner
+      POSTGRES_DB: snapwork_test
+    ports:
+      - "127.0.0.1:55432:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    volumes:
+      - ./docker/init-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+      - ./docker/init-test-marker.sql:/docker-entrypoint-initdb.d/02-test-marker.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U snapwork_test_owner -d snapwork_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

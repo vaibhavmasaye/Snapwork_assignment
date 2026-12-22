@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { loadOrdersConfig } from "../../apps/orders/config.js";
-import { acceptedWebhookKeys } from "../../packages/config.js";
+import { acceptedWebhookKeys, serviceDatabaseUrl } from "../../packages/config.js";
 
 const k = () => randomBytes(32).toString("base64");
 
 describe("orders config", () => {
-  const base = { ORDERS_DATABASE_URL: "postgres://u:p@h/db", ALLOWED_ORIGIN: "https://app.example", CSRF_SECRET: "s".repeat(32) };
+  const base = { ORDERS_DATABASE_URL: "postgres://orders_app:p@h/db", ALLOWED_ORIGIN: "https://app.example", CSRF_SECRET: "s".repeat(32) };
 
   it("loads a valid configuration", () => {
     expect(loadOrdersConfig(base).app.allowedOrigin).toBe("https://app.example");
@@ -44,5 +44,17 @@ describe("webhook keys", () => {
     ["bad key ID", { WEBHOOK_KEY_ID: "k 2", WEBHOOK_KEY: k() }],
   ])("fails closed for %s", (_n, env) => {
     expect(() => acceptedWebhookKeys(env)).toThrow(/Invalid configuration/);
+  });
+});
+
+describe("service role URLs", () => {
+  it("does not fall back to the owner", () => {
+    expect(() => serviceDatabaseUrl({ DATABASE_URL: "postgres://owner:p@h/db" }, "ORDERS_DATABASE_URL", "orders")).toThrow();
+  });
+  it("rejects an owner URL even in the specific service variable", () => {
+    expect(() => serviceDatabaseUrl({ ORDERS_DATABASE_URL: "postgres://owner:p@h/db" }, "ORDERS_DATABASE_URL", "orders")).toThrow();
+  });
+  it("requires the receiver role for receiver configuration", () => {
+    expect(() => serviceDatabaseUrl({ RECEIVER_DATABASE_URL: "postgres://orders_app:p@h/db" }, "RECEIVER_DATABASE_URL", "receiver")).toThrow();
   });
 });

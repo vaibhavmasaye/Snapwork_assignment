@@ -23,7 +23,7 @@ const env = parseEnv(
   process.env,
 );
 // Invalid destination or key configuration stops the process before any network call.
-const receiverUrl = validateReceiverUrl(env.RECEIVER_URL, env.ALLOW_INSECURE_LOOPBACK_RECEIVER === "true");
+const receiverUrl = validateReceiverUrl(env.RECEIVER_URL, env.ALLOW_INSECURE_LOOPBACK_RECEIVER === "true" && process.env.NODE_ENV !== "production");
 const key = currentWebhookKey(process.env);
 const pool = createPool(serviceDatabaseUrl(process.env, "ORDERS_DATABASE_URL", "dispatcher"), { max: 5 });
 

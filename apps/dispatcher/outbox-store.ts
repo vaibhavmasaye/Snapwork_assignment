@@ -116,8 +116,9 @@ export function createOutboxStore(db: Db) {
   /** Queue backlog for metrics: due events and the age of the oldest one. */
   async function backlog(now: Date): Promise<{ due: number; oldestDueAgeSeconds: number; failed: number }> {
     const r = await db.query<{ due: string; oldest: Date | null; failed: string }>(
-      `SELECT count(*) FILTER (WHERE status IN ('pending', 'leased')) AS due,
-              min(next_attempt_at) FILTER (WHERE status = 'pending' AND next_attempt_at <= $1) AS oldest,
+      `SELECT count(*) FILTER (WHERE (status = 'pending' AND next_attempt_at <= $1) OR (status = 'leased' AND lease_expires_at <= $1)) AS due,
+              min(CASE WHEN status = 'pending' AND next_attempt_at <= $1 THEN next_attempt_at
+                       WHEN status = 'leased' AND lease_expires_at <= $1 THEN lease_expires_at END) AS oldest,
               count(*) FILTER (WHERE status = 'failed') AS failed
          FROM sender.outbox`,
       [now],

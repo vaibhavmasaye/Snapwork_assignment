@@ -64,7 +64,12 @@ export function createDispatcher({ store, delivery, clock, logger, random = Math
   /** Claims one batch and delivers it with bounded concurrency. Returns what happened to each event. */
   async function runOnce(): Promise<AttemptResult[]> {
     const claimed = await store.claim(clock.now(), batchSize);
-    return Promise.all(claimed.map(process));
+    // Wait for the whole batch, even if one finalize fails. This prevents overlapping
+    // batches exceeding the intended concurrency during a database outage.
+    const settled = await Promise.allSettled(claimed.map(process));
+    const rejected = settled.find((result) => result.status === "rejected");
+    if (rejected?.status === "rejected") throw rejected.reason;
+    return settled.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
   }
 
   return { runOnce, process };
@@ -84,7 +89,12 @@ export function startLoop(
         if (Date.now() - lastMaintenance >= maintenanceMs) {
           lastMaintenance = Date.now();
           const now = clock.now();
-          logger({ level: "info", service: "dispatcher", msg: "queue", ...(await store.backlog(now)), cleaned: await store.cleanup(now) });
+          const backlog = await store.backlog(now);
+          const cleaned = await store.cleanup(now);
+          logger({ level: backlog.failed > 0 || backlog.oldestDueAgeSeconds > 300 ? "warn" : "info", service: "dispatcher", msg: "queue", ...backlog, cleaned });
+          if (backlog.failed > 0 || backlog.oldestDueAgeSeconds > 300) {
+            logger({ level: "warn", service: "dispatcher", msg: "queue_alert", failed: backlog.failed, oldestDueAgeSeconds: backlog.oldestDueAgeSeconds });
+          }
         }
         // A full batch probably means more work is waiting: go again without sleeping.
         if (results.length > 0) continue;

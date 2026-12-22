@@ -11,10 +11,12 @@
     "test": "vitest run",
     "db:migrate": "node --env-file-if-exists=.env.local dist/scripts/migrate.js",
     "db:seed": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.app dist/scripts/seed-users.js",
-    "start": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.app dist/apps/orders/server.js",
-    "start:orders": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.app dist/apps/orders/server.js",
-    "start:receiver": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.app dist/apps/receiver/server.js",
-    "start:dispatcher": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.app dist/apps/dispatcher/main.js"
+    "start": "node --env-file-if-exists=.env.app dist/apps/orders/server.js",
+    "start:orders": "node --env-file-if-exists=.env.app dist/apps/orders/server.js",
+    "start:receiver": "node --env-file-if-exists=.env.app dist/apps/receiver/server.js",
+    "start:dispatcher": "node --env-file-if-exists=.env.app dist/apps/dispatcher/main.js",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
+    "demo": "node --env-file=.env.app scripts/demo.mjs"
   },
   "dependencies": {
     "@neon/config": "^1.18.1",

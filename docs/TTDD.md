@@ -1,7 +1,7 @@
 # TTDD: Technical Design and Test Design
 
 **Assignment:** Snapwork session-based order API + reliable HTTP webhook  
-**Status:** Proposed for review. No app implementation or test execution.  
+**Status:** Core implementation and regression tests exist; fresh full-suite CI evidence is required.  
 **Terminology:** “TTDD” is used here as a working label for this combined document. It is not an assertion about the interviewer's expansion or template.
 
 ## 1. What this document proves
@@ -46,4 +46,21 @@ The [PRD](PRD.md) explains what to build. The [HLD](superpowers/specs/2026-12-21
 
 ## 4. Review gate
 
-All cases are **Not run** at documentation stage. Review scope and assumptions first. Before any release, each PRD criterion must have recorded passing evidence, and there must be no unresolved high/critical findings. Any lower risk needs a documented owner and decision. Do not start application implementation, deploy, or submit the assignment without Vaibhav's go-ahead.
+The test files below implement the traceability matrix; actual pass/fail must come from the current commit's CI or local run. Before any release, each PRD criterion must have recorded passing evidence, and there must be no unresolved high/critical findings. Any lower risk needs a documented owner and decision. Do not claim production release or submit without Vaibhav's go-ahead.
+
+## 5. Implemented evidence map
+
+| Case | Test file |
+| --- | --- |
+| TT-01–02 | `tests/integration/session.test.ts` |
+| TT-03–05 | `tests/integration/orders.test.ts` |
+| TT-06 | `tests/e2e/workflow.test.ts` |
+| TT-07–08, TT-11 | `tests/integration/receiver.test.ts` |
+| TT-09–10 | `tests/integration/dispatcher.test.ts`, `tests/unit/retry.test.ts` |
+| TT-12 | `tests/integration/roles.test.ts`, `tests/unit/database-safety.test.ts`, CI |
+| Hardening | `tests/unit/config.test.ts`, readiness and source-limit integration cases |
+
+See [verification record](VERIFICATION.md). Test presence does not imply execution or a passing current build.
+
+## TT-13: Database DTO integrity
+Direct service-role writes test wrong ownership, extra fields, mismatched order/event data and invalid notification SKU. See tests/integration/dto-integrity.test.ts and migration 005; CI execution pending.

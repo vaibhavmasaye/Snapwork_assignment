@@ -1,6 +1,6 @@
 # Security and operations design
 
-**Design controls, not audit results.** No software has been implemented or security-tested in this repository.
+**Implemented controls and remaining production gates, not a security certification.** Source, tests and deployment assumptions are in this repository; see [verification](VERIFICATION.md).
 
 | Boundary or risk | Required control and evidence |
 | --- | --- |
@@ -15,9 +15,9 @@
 
 ## Operational checks
 
-- Metrics: response errors and latency per route, queue backlog and age, retries, terminal failures and duplicate acknowledgements; do not use raw order or event IDs as metric labels.
+- Metrics sources: JSON HTTP request logs include route, status, duration and receiver outcome; dispatcher logs include attempt, outcome and duration. Queue summaries report due work, oldest due age and terminal failures every minute. Aggregate in a log collector by service/route/status/result (never raw event IDs as metric labels). A queue_alert warning is emitted when due age exceeds 300 seconds or failures exist. A deployed collector, dashboard and paging integration are still operational prerequisites.
 - Suggested initial alerts: oldest due event >5 minutes or terminal failures >0 over 10 minutes; tune from measured traffic. Queue recovery uses lease expiry, not manual DB editing. Investigate terminal failure by event ID, compare verified receiver receipt, and document any manual re-drive approval before designing re-drive tooling.
-- Proposed retention: session cleanup after expiration/revocation; 30-day delivery/idempotency/inbox records and 14-day demo logs, reviewed before real data. Never purge pending/leased jobs or purge the dedupe record while the associated notification survives. After retention, any replay procedure requires an explicit new design; do not treat an old event as safe to redrive.
+- Proposed retention: session cleanup after expiration/revocation; 30-day delivery/idempotency/inbox records and 14-day demo logs, reviewed before real data. Never purge pending/leased jobs or purge the dedupe record while the associated notification survives. This v1 cleans expired sessions and rate-limit counters only; an outbox/inbox purge and controlled re-drive require a separately reviewed retention policy. After retention, any replay procedure requires an explicit new design; do not treat an old event as safe to redrive.
 - Before release: review all trust boundaries, run tests in a real disposable PostgreSQL DB, verify access controls/secrets/rotation and restore, confirm no unresolved high/critical security findings, and record accepted lower risks and owners. A docs review cannot guarantee zero security holes. A laptop demo is not a production deployment.
 
 ## References
@@ -26,3 +26,12 @@
 - [OWASP CSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
 - [GitHub webhook delivery verification guidance](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)
 - [PostgreSQL SELECT / SKIP LOCKED](https://www.postgresql.org/docs/current/sql-select.html)
+
+## Runtime and test isolation
+
+- Runtime URLs must use the correct service role; no owner fallback. Remote PostgreSQL uses certificate verification, and explicitly disabled TLS is only accepted on numeric loopback in nonproduction with an opt-in.
+- The test database must be local, dedicated, explicitly confirmed and marked disposable; the live identity is checked before migration and every fixture reset. The demo has a separate database and port.
+- Readiness verifies all four required migration records. HTTP servers bind loopback by default, unless explicitly configured. Production ingress must enforce HTTPS and prevent public access to private receiver and health routes.
+- Use a shared secrets manager and per-service environment in production. Local example credentials are synthetic and cannot be used for deployment.
+
+Migration 005 adds database DTO and cross-record integrity constraints; readiness now checks all five migrations. Application authorization is still required.

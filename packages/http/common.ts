@@ -97,13 +97,16 @@ function isBodyParserError(err: unknown): err is { type: string } {
 }
 
 /** Liveness never touches the database; readiness checks the database answers and migrations ran. */
-export function healthRoutes(app: import("express").Express, db: { query: (sql: string) => Promise<unknown> }): void {
+export function healthRoutes(app: import("express").Express, db: { query: (sql: string) => Promise<{ rows: Array<{ id: string }> }> }): void {
   app.get("/livez", (_req, res) => {
     res.json({ status: "ok" });
   });
   app.get("/readyz", async (_req, res) => {
     try {
-      await db.query("SELECT 1 FROM public.schema_migrations LIMIT 1");
+      const expected = ["001_sender_users_sessions.sql", "002_sender_orders_outbox.sql", "003_receiver_inbox_notifications.sql", "004_service_roles.sql", "005_dto_integrity.sql"];
+      const result = await db.query("SELECT id FROM public.schema_migrations");
+      const applied = new Set(result.rows.map((row) => row.id));
+      if (!expected.every((id) => applied.has(id))) throw new Error("Required migration missing");
     } catch (err) {
       throw new DependencyUnavailableError(err);
     }
@@ -113,7 +116,7 @@ export function healthRoutes(app: import("express").Express, db: { query: (sql: 
 
 /** Starts an HTTP server and fails loudly (exit 1) if the port cannot be bound. */
 export function listenOrExit(app: import("express").Express, port: number, service: string) {
-  const server = app.listen(port, (err?: Error) => {
+  const server = app.listen(port, process.env.HTTP_BIND_HOST ?? "127.0.0.1", (err?: Error) => {
     if (err) {
       console.error(JSON.stringify({ level: "fatal", service, msg: "cannot listen", port, error: (err as NodeJS.ErrnoException).code ?? err.name }));
       process.exit(1);
